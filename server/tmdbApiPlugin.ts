@@ -22,6 +22,101 @@ function readUrl(req: IncomingMessage): URL {
   return new URL(req.url ?? '/', 'http://localhost')
 }
 
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    let size = 0
+    const limit = 64 * 1024
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length
+      if (size > limit) {
+        reject(new Error('Request body too large'))
+        req.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+    req.on('error', reject)
+  })
+}
+
+type TmdbEpisodeStub = {
+  air_date?: string
+  season_number?: number
+  episode_number?: number
+  name?: string
+}
+
+type TmdbTvDetails = {
+  last_episode_to_air?: TmdbEpisodeStub | null
+  next_episode_to_air?: TmdbEpisodeStub | null
+}
+
+function parseEpisodeAir(episode: TmdbEpisodeStub | null | undefined) {
+  if (!episode) return null
+  const airDate = episode.air_date?.trim() ? episode.air_date : null
+  return {
+    airDate,
+    seasonNumber: typeof episode.season_number === 'number' ? episode.season_number : null,
+    episodeNumber: typeof episode.episode_number === 'number' ? episode.episode_number : null,
+    name: episode.name?.trim() ? episode.name : null,
+  }
+}
+
+async function handleTvAirDates(apiKey: string, req: IncomingMessage, res: ServerResponse) {
+  let body: { ids?: unknown }
+  try {
+    body = JSON.parse(await readBody(req)) as { ids?: unknown }
+  } catch {
+    sendJson(res, 400, { error: 'Invalid JSON' })
+    return
+  }
+  if (!Array.isArray(body.ids)) {
+    sendJson(res, 400, { error: 'ids array is required' })
+    return
+  }
+
+  const ids: number[] = []
+  const seen = new Set<number>()
+  for (const rawId of body.ids) {
+    const id = typeof rawId === 'number' ? rawId : Number(rawId)
+    if (!Number.isFinite(id) || id <= 0 || seen.has(id)) continue
+    seen.add(id)
+    ids.push(id)
+    if (ids.length >= 40) break
+  }
+
+  if (ids.length === 0) {
+    sendJson(res, 200, { dates: {} })
+    return
+  }
+
+  const dates: Record<
+    string,
+    {
+      lastEpisodeToAir: ReturnType<typeof parseEpisodeAir>
+      nextEpisodeToAir: ReturnType<typeof parseEpisodeAir>
+    }
+  > = {}
+
+  await Promise.all(
+    ids.map(async (id) => {
+      try {
+        const details = await tmdbFetch<TmdbTvDetails>(apiKey, `/tv/${id}`, { language: 'en-US' })
+        dates[String(id)] = {
+          lastEpisodeToAir: parseEpisodeAir(details.last_episode_to_air ?? null),
+          nextEpisodeToAir: parseEpisodeAir(details.next_episode_to_air ?? null),
+        }
+      } catch {
+        dates[String(id)] = { lastEpisodeToAir: null, nextEpisodeToAir: null }
+      }
+    }),
+  )
+
+  sendJson(res, 200, { dates })
+}
+
 async function tmdbFetch<T>(
   apiKey: string,
   path: string,
@@ -188,6 +283,11 @@ function createApiMiddleware(apiKey: string): Connect.NextHandleFunction {
         sendJson(res, 500, {
           error: 'TMDB_API_KEY is not configured. Add it to your .env file.',
         })
+        return
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/tv/air-dates') {
+        await handleTvAirDates(apiKey, req, res)
         return
       }
 

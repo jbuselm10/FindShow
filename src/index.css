@@ -863,6 +863,84 @@ a:hover {
   gap: 0.25rem;
 }
 
+.public-title-table-wrap {
+  overflow-x: auto;
+  margin-top: 0.35rem;
+}
+
+.public-title-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.public-title-table th,
+.public-title-table td {
+  padding: 0.45rem 0.55rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.public-title-table th {
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.public-title-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.public-title-date {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.public-title-services {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.list-page-table .history-poster {
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 4.1rem;
+}
+
+.list-page-title-cell {
+  min-width: 12rem;
+}
+
+.list-page-title-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.list-page-title-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.list-page-actions {
+  vertical-align: top;
+  white-space: nowrap;
+}
+
 .public-title-btn {
   appearance: none;
   border: 0;

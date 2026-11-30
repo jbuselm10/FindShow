@@ -1,3 +1,6 @@
+import { useMemo } from 'react'
+import { useTvAirDates } from '../hooks/useTvAirDates'
+import { formatAirCell } from '../lib/airDates'
 import type { ListVisibility, MediaType, ToWatchItem, WatchingItem } from '../types'
 
 type ListPageProps =
@@ -39,6 +42,25 @@ function VisibilityBadge({ visibility }: { visibility: ListVisibility }) {
   )
 }
 
+function airDateCells(
+  mediaType: MediaType,
+  id: number,
+  airDates: ReturnType<typeof useTvAirDates>['airDates'],
+  airDatesLoading: boolean,
+) {
+  if (mediaType !== 'tv') {
+    return { last: '—', next: '—' }
+  }
+  const dates = airDates[id]
+  if (airDatesLoading && !dates) {
+    return { last: '…', next: '…' }
+  }
+  return {
+    last: formatAirCell(dates?.lastEpisodeToAir),
+    next: formatAirCell(dates?.nextEpisodeToAir),
+  }
+}
+
 export function ListPage(props: ListPageProps) {
   const {
     mode,
@@ -57,6 +79,17 @@ export function ListPage(props: ListPageProps) {
       ? 'No shows yet. Find a TV show and add it with the services you use.'
       : 'Nothing saved yet. Find a movie or show and add it to this list.'
   const identity = firstName ? `${firstName} · ${email}` : email
+
+  const tvIds = useMemo(() => {
+    if (mode === 'watching') {
+      return (items as WatchingItem[]).map((item) => item.id)
+    }
+    return (items as ToWatchItem[])
+      .filter((item) => item.mediaType === 'tv')
+      .map((item) => item.id)
+  }, [items, mode])
+
+  const { airDates, airDatesLoading } = useTvAirDates(tvIds)
 
   return (
     <section className="my-lists" aria-label={title}>
@@ -86,94 +119,173 @@ export function ListPage(props: ListPageProps) {
       <div className="panel">
         {items.length === 0 ? (
           <p className="status-line">{empty}</p>
-        ) : mode === 'watching' ? (
-          <ul className="history-list">
-            {(items as WatchingItem[]).map((item) => (
-              <li key={`tv-${item.id}`} className="history-row">
-                <button type="button" className="history-item" onClick={() => onSelect(item.id, 'tv')}>
-                  {item.posterUrl ? (
-                    <img className="history-poster" src={item.posterUrl} alt="" loading="lazy" />
-                  ) : (
-                    <div className="history-poster history-poster--empty" aria-hidden="true" />
-                  )}
-                  <span className="history-meta">
-                    <span className="history-name-row">
-                      <span className="history-name">{item.name}</span>
-                      <VisibilityBadge visibility={item.visibility ?? 'private'} />
-                    </span>
-                    {item.year ? <span className="history-year">{item.year}</span> : null}
-                    {item.selectedProviders.length > 0 ? (
-                      <span className="history-providers" aria-label="Watching on">
-                        {item.selectedProviders.map((provider) => (
-                          <span key={provider.id} className="history-provider" title={provider.name}>
-                            {provider.logoUrl ? (
-                              <img src={provider.logoUrl} alt="" className="history-provider-logo" />
-                            ) : null}
-                            <span className="history-provider-name">{provider.name}</span>
-                          </span>
-                        ))}
-                      </span>
-                    ) : null}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="history-remove"
-                  aria-label={`Remove ${item.name} from currently watching`}
-                  onClick={() => onRemove(item.id, 'tv')}
-                >
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>
         ) : (
-          <ul className="history-list">
-            {(items as ToWatchItem[]).map((item) => (
-              <li key={`${item.mediaType}-${item.id}`} className="history-row">
-                <button
-                  type="button"
-                  className="history-item"
-                  onClick={() => onSelect(item.id, item.mediaType)}
-                >
-                  {item.posterUrl ? (
-                    <img className="history-poster" src={item.posterUrl} alt="" loading="lazy" />
-                  ) : (
-                    <div className="history-poster history-poster--empty" aria-hidden="true" />
-                  )}
-                  <span className="history-meta">
-                    <span className="history-name-row">
-                      <span className="history-name">{item.name}</span>
-                      <VisibilityBadge visibility={item.visibility ?? 'private'} />
-                    </span>
-                    <span className="history-year">
-                      {[item.mediaType === 'tv' ? 'Show' : 'Movie', item.year].filter(Boolean).join(' · ')}
-                    </span>
-                    {item.selectedProviders?.length > 0 ? (
-                      <span className="history-providers" aria-label="Available on">
-                        {item.selectedProviders.map((provider) => (
-                          <span key={provider.id} className="history-provider" title={provider.name}>
-                            {provider.logoUrl ? (
-                              <img src={provider.logoUrl} alt="" className="history-provider-logo" />
-                            ) : null}
-                            <span className="history-provider-name">{provider.name}</span>
-                          </span>
-                        ))}
-                      </span>
-                    ) : null}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="history-remove"
-                  aria-label={`Remove ${item.name} from Movies and Shows to watch`}
-                  onClick={() => onRemove(item.id, item.mediaType)}
-                >
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="public-title-table-wrap">
+            <table className="public-title-table list-page-table">
+              <thead>
+                <tr>
+                  <th scope="col">Title</th>
+                  <th scope="col">Last aired</th>
+                  <th scope="col">Next episode</th>
+                  <th scope="col">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {mode === 'watching'
+                  ? (items as WatchingItem[]).map((item) => {
+                      const { last, next } = airDateCells('tv', item.id, airDates, airDatesLoading)
+                      return (
+                        <tr key={`tv-${item.id}`}>
+                          <td>
+                            <div className="list-page-title-cell">
+                              <button
+                                type="button"
+                                className="list-page-title-btn"
+                                onClick={() => onSelect(item.id, 'tv')}
+                              >
+                                {item.posterUrl ? (
+                                  <img
+                                    className="history-poster"
+                                    src={item.posterUrl}
+                                    alt=""
+                                    loading="lazy"
+                                  />
+                                ) : (
+                                  <div
+                                    className="history-poster history-poster--empty"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <span className="list-page-title-text">
+                                  <span className="history-name-row">
+                                    <span className="history-name">{item.name}</span>
+                                    <VisibilityBadge visibility={item.visibility ?? 'private'} />
+                                  </span>
+                                  {item.year ? (
+                                    <span className="history-year">{item.year}</span>
+                                  ) : null}
+                                  {item.selectedProviders.length > 0 ? (
+                                    <span className="history-providers" aria-label="Watching on">
+                                      {item.selectedProviders.map((provider) => (
+                                        <span
+                                          key={provider.id}
+                                          className="history-provider"
+                                          title={provider.name}
+                                        >
+                                          {provider.logoUrl ? (
+                                            <img
+                                              src={provider.logoUrl}
+                                              alt=""
+                                              className="history-provider-logo"
+                                            />
+                                          ) : null}
+                                          <span className="history-provider-name">{provider.name}</span>
+                                        </span>
+                                      ))}
+                                    </span>
+                                  ) : null}
+                                </span>
+                              </button>
+                            </div>
+                          </td>
+                          <td className="public-title-date">{last}</td>
+                          <td className="public-title-date">{next}</td>
+                          <td className="list-page-actions">
+                            <button
+                              type="button"
+                              className="history-remove"
+                              aria-label={`Remove ${item.name} from currently watching`}
+                              onClick={() => onRemove(item.id, 'tv')}
+                            >
+                              Remove
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })
+                  : (items as ToWatchItem[]).map((item) => {
+                      const { last, next } = airDateCells(
+                        item.mediaType,
+                        item.id,
+                        airDates,
+                        airDatesLoading,
+                      )
+                      return (
+                        <tr key={`${item.mediaType}-${item.id}`}>
+                          <td>
+                            <div className="list-page-title-cell">
+                              <button
+                                type="button"
+                                className="list-page-title-btn"
+                                onClick={() => onSelect(item.id, item.mediaType)}
+                              >
+                                {item.posterUrl ? (
+                                  <img
+                                    className="history-poster"
+                                    src={item.posterUrl}
+                                    alt=""
+                                    loading="lazy"
+                                  />
+                                ) : (
+                                  <div
+                                    className="history-poster history-poster--empty"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <span className="list-page-title-text">
+                                  <span className="history-name-row">
+                                    <span className="history-name">{item.name}</span>
+                                    <VisibilityBadge visibility={item.visibility ?? 'private'} />
+                                  </span>
+                                  <span className="history-year">
+                                    {[item.mediaType === 'tv' ? 'Show' : 'Movie', item.year]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                  </span>
+                                  {item.selectedProviders?.length > 0 ? (
+                                    <span className="history-providers" aria-label="Available on">
+                                      {item.selectedProviders.map((provider) => (
+                                        <span
+                                          key={provider.id}
+                                          className="history-provider"
+                                          title={provider.name}
+                                        >
+                                          {provider.logoUrl ? (
+                                            <img
+                                              src={provider.logoUrl}
+                                              alt=""
+                                              className="history-provider-logo"
+                                            />
+                                          ) : null}
+                                          <span className="history-provider-name">{provider.name}</span>
+                                        </span>
+                                      ))}
+                                    </span>
+                                  ) : null}
+                                </span>
+                              </button>
+                            </div>
+                          </td>
+                          <td className="public-title-date">{last}</td>
+                          <td className="public-title-date">{next}</td>
+                          <td className="list-page-actions">
+                            <button
+                              type="button"
+                              className="history-remove"
+                              aria-label={`Remove ${item.name} from Movies and Shows to watch`}
+                              onClick={() => onRemove(item.id, item.mediaType)}
+                            >
+                              Remove
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </section>

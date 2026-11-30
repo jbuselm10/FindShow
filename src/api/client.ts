@@ -8,6 +8,7 @@ import type {
   SearchResult,
   ShowDetail,
   ToWatchItem,
+  TvAirDates,
   UserLists,
 } from '../types'
 
@@ -94,6 +95,31 @@ export async function searchPublicLists(query = ''): Promise<PublicSearchRespons
     body: JSON.stringify({ query }),
   })
   return parseJson<PublicSearchResponse>(response)
+}
+
+export async function fetchTvAirDates(ids: number[]): Promise<Record<number, TvAirDates>> {
+  const unique: number[] = []
+  const seen = new Set<number>()
+  for (const id of ids) {
+    if (!Number.isFinite(id) || id <= 0 || seen.has(id)) continue
+    seen.add(id)
+    unique.push(id)
+    if (unique.length >= 40) break
+  }
+  if (unique.length === 0) return {}
+
+  const response = await fetch('/api/tv/air-dates', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: unique }),
+  })
+  const data = await parseJson<{ dates: Record<string, TvAirDates> }>(response)
+  const out: Record<number, TvAirDates> = {}
+  for (const [key, value] of Object.entries(data.dates)) {
+    const id = Number(key)
+    if (Number.isFinite(id)) out[id] = value
+  }
+  return out
 }
 
 export async function deleteUserLists(email: string): Promise<void> {

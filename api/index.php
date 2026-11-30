@@ -28,7 +28,7 @@ function request_path(): string
     $path = rtrim($path, '/') ?: '/';
 
     if (preg_match(
-        '#(/api/(?:chat|search|lists/(?:load|watching|to-watch|public-search|delete)|title/(?:movie|tv)/[^/]+/providers|show/[^/]+/providers))$#',
+        '#(/api/(?:chat|search|tv/air-dates|lists/(?:load|watching|to-watch|public-search|delete)|title/(?:movie|tv)/[^/]+/providers|show/[^/]+/providers))$#',
         $path,
         $matches
     )) {
@@ -195,6 +195,68 @@ function handle_search(string $apiKey): void
     }
 
     send_json(200, ['results' => $results]);
+}
+
+function tv_parse_episode_air(mixed $episode): ?array
+{
+    if (!is_array($episode)) {
+        return null;
+    }
+    $airDate = isset($episode['air_date']) && is_string($episode['air_date']) && $episode['air_date'] !== ''
+        ? $episode['air_date']
+        : null;
+    $name = isset($episode['name']) && is_string($episode['name']) ? $episode['name'] : null;
+    return [
+        'airDate' => $airDate,
+        'seasonNumber' => isset($episode['season_number']) ? (int) $episode['season_number'] : null,
+        'episodeNumber' => isset($episode['episode_number']) ? (int) $episode['episode_number'] : null,
+        'name' => $name,
+    ];
+}
+
+function handle_tv_air_dates(string $apiKey): void
+{
+    $rawBody = file_get_contents('php://input');
+    if ($rawBody === false || strlen($rawBody) > 65536) {
+        send_json(400, ['error' => 'Request body too large or unreadable']);
+    }
+    $body = json_decode($rawBody, true);
+    if (!is_array($body) || !isset($body['ids']) || !is_array($body['ids'])) {
+        send_json(400, ['error' => 'ids array is required']);
+    }
+
+    $ids = [];
+    foreach ($body['ids'] as $rawId) {
+        $id = (int) $rawId;
+        if ($id > 0 && !in_array($id, $ids, true)) {
+            $ids[] = $id;
+        }
+        if (count($ids) >= 40) {
+            break;
+        }
+    }
+
+    if ($ids === []) {
+        send_json(200, ['dates' => (object) []]);
+    }
+
+    $dates = [];
+    foreach ($ids as $id) {
+        try {
+            $details = tmdb_fetch($apiKey, "/tv/{$id}", ['language' => 'en-US']);
+            $dates[(string) $id] = [
+                'lastEpisodeToAir' => tv_parse_episode_air($details['last_episode_to_air'] ?? null),
+                'nextEpisodeToAir' => tv_parse_episode_air($details['next_episode_to_air'] ?? null),
+            ];
+        } catch (Throwable) {
+            $dates[(string) $id] = [
+                'lastEpisodeToAir' => null,
+                'nextEpisodeToAir' => null,
+            ];
+        }
+    }
+
+    send_json(200, ['dates' => $dates]);
 }
 
 function handle_title_providers(string $apiKey, string $mediaType, string $id): void
@@ -516,6 +578,19 @@ try {
             send_json(405, ['error' => 'Method not allowed']);
         }
         handle_lists_delete();
+    }
+
+    if ($path === '/api/tv/air-dates') {
+        if ($method !== 'POST') {
+            send_json(405, ['error' => 'Method not allowed']);
+        }
+        $apiKey = load_api_key();
+        if ($apiKey === '') {
+            send_json(500, [
+                'error' => 'TMDB_API_KEY is not configured. Add tmdb-config.php on the server.',
+            ]);
+        }
+        handle_tv_air_dates($apiKey);
     }
 
     if ($method !== 'GET') {

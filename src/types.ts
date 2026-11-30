@@ -37,6 +37,18 @@ export type ShowDetail = {
   providers: ProviderGroups
 }
 
+export type TvEpisodeAirInfo = {
+  airDate: string | null
+  seasonNumber: number | null
+  episodeNumber: number | null
+  name: string | null
+}
+
+export type TvAirDates = {
+  lastEpisodeToAir: TvEpisodeAirInfo | null
+  nextEpisodeToAir: TvEpisodeAirInfo | null
+}
+
 export type HistoryItem = {
   id: number
   mediaType: MediaType
