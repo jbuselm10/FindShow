@@ -75,19 +75,20 @@ export function ShowDetailView({
   )
   const [picking, setPicking] = useState<'watching' | 'toWatch' | null>(null)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
-  const [visibility, setVisibility] = useState<ListVisibility>('private')
+  const [visibility, setVisibility] = useState<ListVisibility>('public')
   const [pickError, setPickError] = useState<string | null>(null)
 
   function startAddWatching() {
     setPicking('watching')
-    setVisibility('private')
+    setVisibility('public')
     setSelectedIds(pickableProviders.slice(0, 1).map((p) => p.id))
     setPickError(null)
   }
 
   function startAddToWatch() {
     setPicking('toWatch')
-    setVisibility('private')
+    setVisibility('public')
+    setSelectedIds(pickableProviders.map((p) => p.id))
     setPickError(null)
   }
 
@@ -97,8 +98,12 @@ export function ShowDetailView({
     )
   }
 
+  function selectedProviders() {
+    return pickableProviders.filter((provider) => selectedIds.includes(provider.id))
+  }
+
   function confirmWatching() {
-    const providers = pickableProviders.filter((provider) => selectedIds.includes(provider.id))
+    const providers = selectedProviders()
     if (providers.length === 0) {
       setPickError('Select at least one streaming service.')
       return
@@ -109,9 +114,13 @@ export function ShowDetailView({
   }
 
   function confirmToWatch() {
+    setPickError(null)
     setPicking(null)
-    onAddToWatch(visibility, pickableProviders)
+    onAddToWatch(visibility, selectedProviders())
   }
+
+  const listLabel =
+    picking === 'watching' ? 'Currently Watching' : 'Movies and Shows to watch'
 
   return (
     <section className="panel detail-panel" aria-busy={loading}>
@@ -136,58 +145,65 @@ export function ShowDetailView({
         </div>
       </div>
 
-      <div className="list-actions">
-        {show.mediaType === 'tv' ? (
-          isOnWatching ? (
+      {!picking ? (
+        <div className="list-actions">
+          {show.mediaType === 'tv' ? (
+            isOnWatching ? (
+              <button
+                type="button"
+                className="landing-secondary"
+                disabled={listBusy}
+                onClick={onRemoveWatching}
+              >
+                Remove from Currently Watching
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="landing-primary"
+                disabled={listBusy || loading}
+                onClick={startAddWatching}
+              >
+                Add to Currently Watching
+              </button>
+            )
+          ) : null}
+
+          {isOnToWatch ? (
             <button
               type="button"
               className="landing-secondary"
               disabled={listBusy}
-              onClick={onRemoveWatching}
+              onClick={onRemoveToWatch}
             >
-              Remove from Currently Watching
+              Remove from Movies and Shows to watch
             </button>
           ) : (
             <button
               type="button"
               className="landing-primary"
               disabled={listBusy || loading}
-              onClick={startAddWatching}
+              onClick={startAddToWatch}
             >
-              Add to Currently Watching
+              Add to Movies and Shows to watch
             </button>
-          )
-        ) : null}
-
-        {isOnToWatch ? (
-          <button
-            type="button"
-            className="landing-secondary"
-            disabled={listBusy}
-            onClick={onRemoveToWatch}
-          >
-            Remove from Movies and Shows to watch
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="landing-primary"
-            disabled={listBusy || loading}
-            onClick={startAddToWatch}
-          >
-            Add to Movies and Shows to watch
-          </button>
-        )}
-      </div>
+          )}
+        </div>
+      ) : null}
 
       {picking ? (
         <div className="provider-picker">
-          {picking === 'watching' ? (
-            <>
-              <h3 className="providers-heading">Which services are you watching on?</h3>
+          <h3 className="providers-heading picker-title">Adding to {listLabel}</h3>
+
+          <div className="picker-columns">
+            <div className="picker-column">
+              <h4 className="picker-column-title">
+                {picking === 'watching' ? 'Services you are watching on' : 'Services to watch on'}
+              </h4>
               {pickableProviders.length === 0 ? (
                 <p className="status-line">
-                  No US streaming services listed. You can still cancel, or check rent/buy below.
+                  No US streaming services listed. You can still save, or check rent/buy below after
+                  canceling.
                 </p>
               ) : (
                 <ul className="provider-pick-list">
@@ -211,36 +227,41 @@ export function ShowDetailView({
                   })}
                 </ul>
               )}
-            </>
-          ) : (
-            <h3 className="providers-heading">Save to Movies and Shows to watch</h3>
-          )}
+            </div>
 
-          <fieldset className="visibility-fieldset">
-            <legend className="visibility-legend">Visibility</legend>
-            <label className={`visibility-option${visibility === 'private' ? ' is-selected' : ''}`}>
-              <input
-                type="radio"
-                name="list-visibility"
-                checked={visibility === 'private'}
-                onChange={() => setVisibility('private')}
-              />
-              <span>
-                <strong>Private</strong> (default) — only you see this when signed in with your email
-              </span>
-            </label>
-            <label className={`visibility-option${visibility === 'public' ? ' is-selected' : ''}`}>
-              <input
-                type="radio"
-                name="list-visibility"
-                checked={visibility === 'public'}
-                onChange={() => setVisibility('public')}
-              />
-              <span>
-                <strong>Public</strong> — others can find this by searching your email or first name
-              </span>
-            </label>
-          </fieldset>
+            <div className="picker-column">
+              <h4 className="picker-column-title">Visibility</h4>
+              <div className="visibility-fieldset" role="radiogroup" aria-label="Visibility">
+                <label
+                  className={`visibility-option${visibility === 'public' ? ' is-selected' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name="list-visibility"
+                    checked={visibility === 'public'}
+                    onChange={() => setVisibility('public')}
+                  />
+                  <span>
+                    <strong>Public</strong> (default) — others can find this by searching your email
+                    or first name
+                  </span>
+                </label>
+                <label
+                  className={`visibility-option${visibility === 'private' ? ' is-selected' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name="list-visibility"
+                    checked={visibility === 'private'}
+                    onChange={() => setVisibility('private')}
+                  />
+                  <span>
+                    <strong>Private</strong> — only you see this when signed in with your email
+                  </span>
+                </label>
+              </div>
+            </div>
+          </div>
 
           {pickError ? (
             <p className="error-banner" role="alert">
@@ -274,56 +295,58 @@ export function ShowDetailView({
         </div>
       ) : null}
 
-      <div className="providers-block">
-        <h3 className="providers-heading">Currently available on (US)</h3>
-        {loading ? <p className="status-line">Loading streaming services…</p> : null}
-        {!loading && !hasStreamingNow ? (
-          <p className="status-line">Not currently available to stream in the US.</p>
-        ) : null}
-        {!loading &&
-          streamingKeys.map((key) => {
-            const providers = show.providers[key]
-            if (providers.length === 0) return null
-            const label = GROUP_LABELS.find((group) => group.key === key)?.label ?? key
-            return (
-              <div key={key} className="provider-group">
-                <h4 className="provider-group-title">{label}</h4>
-                <ProviderRow providers={providers} />
-              </div>
-            )
-          })}
-
-        {!loading &&
-          (['rent', 'buy'] as const).map((key) => {
-            const providers = show.providers[key]
-            if (providers.length === 0) return null
-            const label = GROUP_LABELS.find((group) => group.key === key)?.label ?? key
-            return (
-              <div key={key} className="provider-group provider-group--secondary">
-                <h4 className="provider-group-title">{label}</h4>
-                <ProviderRow providers={providers} />
-              </div>
-            )
-          })}
-
-        <p className="attribution">
-          Streaming data from{' '}
-          <a href="https://www.justwatch.com" target="_blank" rel="noreferrer">
-            JustWatch
-          </a>
-          {show.tmdbUrl ? (
-            <>
-              {' '}
-              ·{' '}
-              <a href={show.tmdbUrl} target="_blank" rel="noreferrer">
-                View on TMDB
-              </a>
-            </>
+      {!picking ? (
+        <div className="providers-block">
+          <h3 className="providers-heading">Currently available on (US)</h3>
+          {loading ? <p className="status-line">Loading streaming services…</p> : null}
+          {!loading && !hasStreamingNow ? (
+            <p className="status-line">Not currently available to stream in the US.</p>
           ) : null}
-        </p>
-      </div>
+          {!loading &&
+            streamingKeys.map((key) => {
+              const providers = show.providers[key]
+              if (providers.length === 0) return null
+              const label = GROUP_LABELS.find((group) => group.key === key)?.label ?? key
+              return (
+                <div key={key} className="provider-group">
+                  <h4 className="provider-group-title">{label}</h4>
+                  <ProviderRow providers={providers} />
+                </div>
+              )
+            })}
 
-      {show.overview ? <p className="detail-overview">{show.overview}</p> : null}
+          {!loading &&
+            (['rent', 'buy'] as const).map((key) => {
+              const providers = show.providers[key]
+              if (providers.length === 0) return null
+              const label = GROUP_LABELS.find((group) => group.key === key)?.label ?? key
+              return (
+                <div key={key} className="provider-group provider-group--secondary">
+                  <h4 className="provider-group-title">{label}</h4>
+                  <ProviderRow providers={providers} />
+                </div>
+              )
+            })}
+
+          <p className="attribution">
+            Streaming data from{' '}
+            <a href="https://www.justwatch.com" target="_blank" rel="noreferrer">
+              JustWatch
+            </a>
+            {show.tmdbUrl ? (
+              <>
+                {' '}
+                ·{' '}
+                <a href={show.tmdbUrl} target="_blank" rel="noreferrer">
+                  View on TMDB
+                </a>
+              </>
+            ) : null}
+          </p>
+        </div>
+      ) : null}
+
+      {!picking && show.overview ? <p className="detail-overview">{show.overview}</p> : null}
     </section>
   )
 }

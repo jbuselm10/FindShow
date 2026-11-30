@@ -8,6 +8,7 @@ import {
   updateToWatch,
   updateWatching,
 } from './api/client'
+import { AddedToListPrompt } from './components/AddedToListPrompt'
 import { ConfirmDeleteListsPrompt } from './components/ConfirmDeleteListsPrompt'
 import { EmailSavePrompt } from './components/EmailSavePrompt'
 import { HomeLanding } from './components/HomeLanding'
@@ -73,6 +74,9 @@ export default function App() {
   const [deletePromptOpen, setDeletePromptOpen] = useState(false)
   const [deletePromptError, setDeletePromptError] = useState<string | null>(null)
   const [deletePromptLoading, setDeletePromptLoading] = useState(false)
+  const [addedPrompt, setAddedPrompt] = useState<{ title: string; listLabel: string } | null>(
+    null,
+  )
   const [personQuery, setPersonQuery] = useState(() => initialLocation.person ?? '')
   const [publicResults, setPublicResults] = useState<PublicListProfile[]>([])
   const [publicLoading, setPublicLoading] = useState(false)
@@ -486,7 +490,7 @@ export default function App() {
     detail: ShowDetail,
     providers: Provider[],
     activeEmail: string,
-    visibility: ListVisibility = 'private',
+    visibility: ListVisibility = 'public',
   ) {
     setListBusy(true)
     setError(null)
@@ -500,6 +504,7 @@ export default function App() {
         visibility,
       })
       setLists(next)
+      setAddedPrompt({ title: detail.name, listLabel: 'Currently Watching' })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update watching list')
     } finally {
@@ -528,7 +533,7 @@ export default function App() {
   async function addToWatchList(
     detail: ShowDetail,
     activeEmail: string,
-    visibility: ListVisibility = 'private',
+    visibility: ListVisibility = 'public',
     providers: Provider[] = [],
   ) {
     setListBusy(true)
@@ -544,6 +549,7 @@ export default function App() {
         visibility,
       })
       setLists(next)
+      setAddedPrompt({ title: detail.name, listLabel: 'Movies and Shows to watch' })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update to-watch list')
     } finally {
@@ -854,6 +860,16 @@ export default function App() {
           setDeletePromptError(null)
         }}
         onConfirm={() => void confirmRemoveEmailAndLists()}
+      />
+
+      <AddedToListPrompt
+        open={Boolean(addedPrompt)}
+        title={addedPrompt?.title ?? ''}
+        listLabel={addedPrompt?.listLabel ?? ''}
+        onContinue={() => {
+          setAddedPrompt(null)
+          goHome()
+        }}
       />
 
       <SiteChat />

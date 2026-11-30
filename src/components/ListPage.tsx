@@ -67,7 +67,7 @@ export function ListPage(props: ListPageProps) {
             Signed in as <strong>{identity}</strong>
           </p>
           <p className="status-line status-line--muted">
-            New saves default to private. Public items can be found by email or first name on Home.
+            New saves default to public. Choose Private when adding if you want to keep an item to yourself.
           </p>
         </div>
         <div className="my-lists-header-actions">
