@@ -490,6 +490,10 @@ a:hover {
   margin: 0.35rem 0 0.85rem;
 }
 
+.site-nav-label--short {
+  display: none;
+}
+
 .site-nav-link {
   border: 1px solid transparent;
   border-radius: 999px;
@@ -499,6 +503,7 @@ a:hover {
   cursor: pointer;
   font-weight: 600;
   font-size: 0.92rem;
+  line-height: 1.2;
 }
 
 .site-nav-link:hover {
@@ -872,14 +877,31 @@ a:hover {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.92rem;
+  table-layout: fixed;
 }
 
 .public-title-table th,
 .public-title-table td {
-  padding: 0.45rem 0.55rem;
+  padding: 0.38rem 0.35rem;
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--border);
+}
+
+.public-title-table th:nth-child(1),
+.public-title-table td:nth-child(1) {
+  width: 46%;
+}
+
+.public-title-table th:nth-child(2),
+.public-title-table td:nth-child(2),
+.public-title-table th:nth-child(3),
+.public-title-table td:nth-child(3) {
+  width: 27%;
+}
+
+.table-head-label--short {
+  display: none;
 }
 
 .public-title-table th {
@@ -895,8 +917,20 @@ a:hover {
 }
 
 .public-title-date {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
   color: var(--muted);
-  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.air-date-primary {
+  font-variant-numeric: tabular-nums;
+}
+
+.air-date-ep {
+  font-size: 0.78em;
+  opacity: 0.9;
 }
 
 .public-title-services {
@@ -913,7 +947,7 @@ a:hover {
 }
 
 .list-page-title-cell {
-  min-width: 12rem;
+  min-width: 0;
 }
 
 .list-page-title-btn {
@@ -1173,6 +1207,155 @@ a:hover {
 }
 
 @media (max-width: 560px) {
+  .public-title-table-wrap {
+    overflow-x: visible;
+    margin-left: -0.15rem;
+    margin-right: -0.15rem;
+  }
+
+  .public-title-table {
+    font-size: 0.74rem;
+  }
+
+  .public-title-table th,
+  .public-title-table td {
+    padding: 0.22rem 0.1rem;
+  }
+
+  .public-title-table th:nth-child(1),
+  .public-title-table td:nth-child(1) {
+    width: 50%;
+  }
+
+  .public-title-table th:nth-child(2),
+  .public-title-table td:nth-child(2),
+  .public-title-table th:nth-child(3),
+  .public-title-table td:nth-child(3) {
+    width: 25%;
+  }
+
+  .list-page-table {
+    table-layout: fixed;
+  }
+
+  .list-page-table th:nth-child(1),
+  .list-page-table td:nth-child(1) {
+    width: 51%;
+  }
+
+  .list-page-table th:nth-child(2),
+  .list-page-table td:nth-child(2),
+  .list-page-table th:nth-child(3),
+  .list-page-table td:nth-child(3) {
+    width: 19%;
+  }
+
+  .list-page-table th:nth-child(4),
+  .list-page-table td:nth-child(4) {
+    width: 11%;
+  }
+
+  .table-head-label--long {
+    display: none;
+  }
+
+  .table-head-label--short {
+    display: inline;
+  }
+
+  .public-title-table th {
+    font-size: 0.58rem;
+    letter-spacing: 0.01em;
+    padding-bottom: 0.15rem;
+  }
+
+  .public-title-date {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.12rem;
+    font-size: 0.66rem;
+    line-height: 1.2;
+  }
+
+  .air-date-ep {
+    font-size: 0.92em;
+  }
+
+  .public-title-services {
+    font-size: 0.68rem;
+    line-height: 1.25;
+  }
+
+  .list-page-table .history-poster {
+    width: 1.75rem;
+    height: 2.6rem;
+  }
+
+  .list-page-title-btn {
+    gap: 0.32rem;
+  }
+
+  .list-page-table .history-name {
+    font-size: 0.86em;
+    line-height: 1.2;
+  }
+
+  .list-page-table .history-year {
+    font-size: 0.76em;
+  }
+
+  .list-page-table .history-provider-name {
+    display: none;
+  }
+
+  .list-page-table .history-providers {
+    gap: 0.2rem;
+  }
+
+  .list-page-actions .history-remove {
+    font-size: 0.62rem;
+    padding: 0.15rem 0.05rem;
+    letter-spacing: -0.02em;
+  }
+
+  .public-title-btn {
+    font-size: 0.86em;
+    line-height: 1.2;
+    padding: 0.05rem 0;
+  }
+
+  .public-profile {
+    padding: 0.65rem 0.55rem;
+  }
+
+  .visibility-badge {
+    font-size: 0.58rem;
+    padding: 0.08rem 0.3rem;
+  }
+
+  .site-nav {
+    flex-wrap: nowrap;
+    gap: 0.3rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .site-nav-link {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.38rem 0.35rem;
+    font-size: 0.78rem;
+    text-align: center;
+  }
+
+  .site-nav-label--long {
+    display: none;
+  }
+
+  .site-nav-label--short {
+    display: inline;
+  }
+
   .app-shell {
     width: min(100% - 1.25rem, 1120px);
     padding-top: 1.5rem;

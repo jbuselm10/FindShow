@@ -1,3 +1,5 @@
+import { useMemo } from 'react'
+import { sortListItemsByName } from '../lib/sortLists'
 import type { MediaType, ToWatchItem, WatchingItem } from '../types'
 
 type WatchListsPanelProps = {
@@ -23,6 +25,9 @@ export function WatchListsPanel({
   onRemoveToWatch,
   onPromptEmail,
 }: WatchListsPanelProps) {
+  const watchingSorted = useMemo(() => sortListItemsByName(watching), [watching])
+  const toWatchSorted = useMemo(() => sortListItemsByName(toWatch), [toWatch])
+
   if (!email) {
     return (
       <aside className="panel history-panel" aria-label="Save lists">
@@ -43,11 +48,11 @@ export function WatchListsPanel({
       <p className="status-line history-email">{email}</p>
 
       <h3 className="provider-group-title">Currently Watching</h3>
-      {watching.length === 0 ? (
+      {watchingSorted.length === 0 ? (
         <p className="status-line">No shows yet.</p>
       ) : (
         <ul className="history-list">
-          {watching.map((item) => (
+          {watchingSorted.map((item) => (
             <li key={`tv-${item.id}`} className="history-row">
               <button
                 type="button"
@@ -91,11 +96,11 @@ export function WatchListsPanel({
       )}
 
       <h3 className="provider-group-title">Movies and Shows to watch</h3>
-      {toWatch.length === 0 ? (
+      {toWatchSorted.length === 0 ? (
         <p className="status-line">Nothing saved yet.</p>
       ) : (
         <ul className="history-list">
-          {toWatch.map((item) => (
+          {toWatchSorted.map((item) => (
             <li key={`${item.mediaType}-${item.id}`} className="history-row">
               <button
                 type="button"

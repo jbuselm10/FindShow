@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTvAirDates } from '../hooks/useTvAirDates'
-import { formatAirCell } from '../lib/airDates'
+import { EpisodeDateCell, ListTableDateHead } from './EpisodeDateCell'
+import { sortListItemsByName } from '../lib/sortLists'
 import type { ListVisibility, MediaType, ToWatchItem, WatchingItem } from '../types'
 
 type ListPageProps =
@@ -42,25 +43,6 @@ function VisibilityBadge({ visibility }: { visibility: ListVisibility }) {
   )
 }
 
-function airDateCells(
-  mediaType: MediaType,
-  id: number,
-  airDates: ReturnType<typeof useTvAirDates>['airDates'],
-  airDatesLoading: boolean,
-) {
-  if (mediaType !== 'tv') {
-    return { last: '—', next: '—' }
-  }
-  const dates = airDates[id]
-  if (airDatesLoading && !dates) {
-    return { last: '…', next: '…' }
-  }
-  return {
-    last: formatAirCell(dates?.lastEpisodeToAir),
-    next: formatAirCell(dates?.nextEpisodeToAir),
-  }
-}
-
 export function ListPage(props: ListPageProps) {
   const {
     mode,
@@ -80,14 +62,16 @@ export function ListPage(props: ListPageProps) {
       : 'Nothing saved yet. Find a movie or show and add it to this list.'
   const identity = firstName ? `${firstName} · ${email}` : email
 
+  const sortedItems = useMemo(() => sortListItemsByName(items), [items])
+
   const tvIds = useMemo(() => {
     if (mode === 'watching') {
-      return (items as WatchingItem[]).map((item) => item.id)
+      return (sortedItems as WatchingItem[]).map((item) => item.id)
     }
-    return (items as ToWatchItem[])
+    return (sortedItems as ToWatchItem[])
       .filter((item) => item.mediaType === 'tv')
       .map((item) => item.id)
-  }, [items, mode])
+  }, [sortedItems, mode])
 
   const { airDates, airDatesLoading } = useTvAirDates(tvIds)
 
@@ -117,7 +101,7 @@ export function ListPage(props: ListPageProps) {
       </div>
 
       <div className="panel">
-        {items.length === 0 ? (
+        {sortedItems.length === 0 ? (
           <p className="status-line">{empty}</p>
         ) : (
           <div className="public-title-table-wrap">
@@ -125,8 +109,8 @@ export function ListPage(props: ListPageProps) {
               <thead>
                 <tr>
                   <th scope="col">Title</th>
-                  <th scope="col">Last aired</th>
-                  <th scope="col">Next episode</th>
+                  <ListTableDateHead longLabel="Last aired" shortLabel="Last" />
+                  <ListTableDateHead longLabel="Next episode" shortLabel="Next" />
                   <th scope="col">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -134,8 +118,9 @@ export function ListPage(props: ListPageProps) {
               </thead>
               <tbody>
                 {mode === 'watching'
-                  ? (items as WatchingItem[]).map((item) => {
-                      const { last, next } = airDateCells('tv', item.id, airDates, airDatesLoading)
+                  ? (sortedItems as WatchingItem[]).map((item) => {
+                      const dates = airDates[item.id]
+                      const datesLoading = airDatesLoading && !dates
                       return (
                         <tr key={`tv-${item.id}`}>
                           <td>
@@ -190,8 +175,12 @@ export function ListPage(props: ListPageProps) {
                               </button>
                             </div>
                           </td>
-                          <td className="public-title-date">{last}</td>
-                          <td className="public-title-date">{next}</td>
+                          <td>
+                            <EpisodeDateCell info={dates?.lastEpisodeToAir} loading={datesLoading} />
+                          </td>
+                          <td>
+                            <EpisodeDateCell info={dates?.nextEpisodeToAir} loading={datesLoading} />
+                          </td>
                           <td className="list-page-actions">
                             <button
                               type="button"
@@ -205,13 +194,10 @@ export function ListPage(props: ListPageProps) {
                         </tr>
                       )
                     })
-                  : (items as ToWatchItem[]).map((item) => {
-                      const { last, next } = airDateCells(
-                        item.mediaType,
-                        item.id,
-                        airDates,
-                        airDatesLoading,
-                      )
+                  : (sortedItems as ToWatchItem[]).map((item) => {
+                      const dates = item.mediaType === 'tv' ? airDates[item.id] : null
+                      const datesLoading =
+                        item.mediaType === 'tv' && airDatesLoading && !dates
                       return (
                         <tr key={`${item.mediaType}-${item.id}`}>
                           <td>
@@ -268,8 +254,20 @@ export function ListPage(props: ListPageProps) {
                               </button>
                             </div>
                           </td>
-                          <td className="public-title-date">{last}</td>
-                          <td className="public-title-date">{next}</td>
+                          <td>
+                            {item.mediaType === 'tv' ? (
+                              <EpisodeDateCell info={dates?.lastEpisodeToAir} loading={datesLoading} />
+                            ) : (
+                              <span className="public-title-date">—</span>
+                            )}
+                          </td>
+                          <td>
+                            {item.mediaType === 'tv' ? (
+                              <EpisodeDateCell info={dates?.nextEpisodeToAir} loading={datesLoading} />
+                            ) : (
+                              <span className="public-title-date">—</span>
+                            )}
+                          </td>
                           <td className="list-page-actions">
                             <button
                               type="button"

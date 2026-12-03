@@ -157,8 +157,20 @@ function ensureBucket(store: Store, email: string): UserBucket {
   return bucket
 }
 
-function sortByUpdated<T extends { updatedAt?: string }>(items: T[]): T[] {
-  return [...items].sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
+function sortByName<T extends { name: string }>(items: T[]): T[] {
+  return [...items].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+  )
+}
+
+function sortProfilesByLabel(
+  results: Array<{ email: string; firstName: string | null }>,
+): typeof results {
+  return [...results].sort((a, b) => {
+    const labelA = (a.firstName?.trim() || a.email).toLowerCase()
+    const labelB = (b.firstName?.trim() || b.email).toLowerCase()
+    return labelA.localeCompare(labelB)
+  })
 }
 
 function listsFilePath(root: string): string {
@@ -191,8 +203,8 @@ function fetchAll(
   const firstName =
     typeof bucket.firstName === 'string' && bucket.firstName.trim() ? bucket.firstName.trim() : null
   return {
-    watching: sortByUpdated(bucket.watching.map(withVisibilityWatching)),
-    toWatch: sortByUpdated(bucket.toWatch.map(withVisibilityToWatch)),
+    watching: sortByName(bucket.watching.map(withVisibilityWatching)),
+    toWatch: sortByName(bucket.toWatch.map(withVisibilityToWatch)),
     firstName,
   }
 }
@@ -290,7 +302,7 @@ function createListsMiddleware(root: string): Connect.NextHandleFunction {
           })
           if (results.length >= (listAll ? 100 : 20)) break
         }
-        sendJson(res, 200, { results })
+        sendJson(res, 200, { results: sortProfilesByLabel(results) })
         return
       }
 

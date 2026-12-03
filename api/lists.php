@@ -161,12 +161,26 @@ function lists_close_store($handle): void
     fclose($handle);
 }
 
-function lists_sort_by_updated(array $items): array
+function lists_sort_by_name(array $items): array
 {
     usort($items, static function (array $a, array $b): int {
-        return strcmp((string) ($b['updatedAt'] ?? ''), (string) ($a['updatedAt'] ?? ''));
+        return strcasecmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? ''));
     });
     return array_values($items);
+}
+
+function lists_sort_profiles_by_label(array $results): array
+{
+    usort($results, static function (array $a, array $b): int {
+        $labelA = is_string($a['firstName'] ?? null) && ($a['firstName'] ?? '') !== ''
+            ? (string) $a['firstName']
+            : (string) ($a['email'] ?? '');
+        $labelB = is_string($b['firstName'] ?? null) && ($b['firstName'] ?? '') !== ''
+            ? (string) $b['firstName']
+            : (string) ($b['email'] ?? '');
+        return strcasecmp($labelA, $labelB);
+    });
+    return array_values($results);
 }
 
 /** @param array{users: array<string, mixed>} $store */
@@ -273,8 +287,8 @@ function lists_payload(array $store, string $email): array
     }
 
     return [
-        'watching' => lists_sort_by_updated($watching),
-        'toWatch' => lists_sort_by_updated($toWatch),
+        'watching' => lists_sort_by_name($watching),
+        'toWatch' => lists_sort_by_name($toWatch),
         'firstName' => $firstName,
     ];
 }
@@ -614,5 +628,5 @@ function handle_lists_public_search(): void
         lists_close_store($handle);
     }
 
-    send_json(200, ['results' => $results]);
+    send_json(200, ['results' => lists_sort_profiles_by_label($results)]);
 }

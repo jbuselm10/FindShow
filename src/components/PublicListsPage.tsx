@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTvAirDates } from '../hooks/useTvAirDates'
-import { formatAirCell } from '../lib/airDates'
+import { EpisodeDateCell, ListTableDateHead } from './EpisodeDateCell'
+import { sortListItemsByName } from '../lib/sortLists'
 import type { MediaType, PublicListProfile } from '../types'
 
 type PublicListsPageProps = {
@@ -41,25 +42,14 @@ function PublicTitleTable({
         <thead>
           <tr>
             <th scope="col">Title</th>
-            <th scope="col">Last aired</th>
-            <th scope="col">Next episode</th>
+            <ListTableDateHead longLabel="Last aired" shortLabel="Last" />
+            <ListTableDateHead longLabel="Next episode" shortLabel="Next" />
           </tr>
         </thead>
         <tbody>
           {items.map((item) => {
             const dates = item.mediaType === 'tv' ? airDates[item.id] : null
-            const lastCell =
-              item.mediaType === 'tv'
-                ? airDatesLoading && !dates
-                  ? '…'
-                  : formatAirCell(dates?.lastEpisodeToAir)
-                : '—'
-            const nextCell =
-              item.mediaType === 'tv'
-                ? airDatesLoading && !dates
-                  ? '…'
-                  : formatAirCell(dates?.nextEpisodeToAir)
-                : '—'
+            const datesLoading = item.mediaType === 'tv' && airDatesLoading && !dates
             return (
               <tr key={`${item.mediaType}-${item.id}-${item.name}`}>
                 <td>
@@ -75,8 +65,20 @@ function PublicTitleTable({
                     <span className="public-title-services">{item.providerNames}</span>
                   ) : null}
                 </td>
-                <td className="public-title-date">{lastCell}</td>
-                <td className="public-title-date">{nextCell}</td>
+                <td>
+                  {item.mediaType === 'tv' ? (
+                    <EpisodeDateCell info={dates?.lastEpisodeToAir} loading={datesLoading} />
+                  ) : (
+                    <span className="public-title-date">—</span>
+                  )}
+                </td>
+                <td>
+                  {item.mediaType === 'tv' ? (
+                    <EpisodeDateCell info={dates?.nextEpisodeToAir} loading={datesLoading} />
+                  ) : (
+                    <span className="public-title-date">—</span>
+                  )}
+                </td>
               </tr>
             )
           })}
@@ -113,6 +115,20 @@ export function PublicListsPage({
 
   const { airDates, airDatesLoading } = useTvAirDates(tvIds)
 
+  const sortedResults = useMemo(() => {
+    return [...results]
+      .map((profile) => ({
+        ...profile,
+        watching: sortListItemsByName(profile.watching),
+        toWatch: sortListItemsByName(profile.toWatch),
+      }))
+      .sort((a, b) => {
+        const labelA = (a.firstName?.trim() || a.email).toLowerCase()
+        const labelB = (b.firstName?.trim() || b.email).toLowerCase()
+        return labelA.localeCompare(labelB)
+      })
+  }, [results])
+
   return (
     <section className="my-lists" aria-label={title}>
       <div className="my-lists-header panel">
@@ -135,16 +151,16 @@ export function PublicListsPage({
             {error}
           </p>
         ) : null}
-        {!loading && !error && results.length === 0 ? (
+        {!loading && !error && sortedResults.length === 0 ? (
           <p className="status-line">
             {trimmed
               ? 'No public lists matched that email or first name.'
               : 'No one has shared public titles yet.'}
           </p>
         ) : null}
-        {!loading && results.length > 0 ? (
+        {!loading && sortedResults.length > 0 ? (
           <div className="public-results">
-            {results.map((profile) => {
+            {sortedResults.map((profile) => {
               const watchingRows: PublicTitleRow[] = profile.watching.map((item) => ({
                 id: item.id,
                 mediaType: 'tv',
